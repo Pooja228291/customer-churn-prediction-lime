@@ -332,8 +332,28 @@ if submitted:
 
             fig.tight_layout()
 
-            st.pyplot(fig, use_container_width=True)
+           st.subheader("📊 LIME Feature Contribution Graph")
 
+fig, ax = plt.subplots(figsize=(12, 7))
+
+ax.barh(
+    lime_data["Feature"],
+    lime_data["LIME Impact"],
+    color=[
+        "orange" if x > 0 else "blue"
+        for x in lime_data["LIME Impact"]
+    ]
+)
+
+ax.axvline(0, color="black")
+ax.set_xlabel("LIME Impact")
+ax.set_ylabel("Features")
+ax.set_title("Top 10 Features Affecting Customer Churn")
+
+plt.tight_layout()
+
+st.pyplot(fig)
+plt.close(fig)
             plt.close(fig)
 
             st.caption(
