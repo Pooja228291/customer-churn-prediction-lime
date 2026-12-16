@@ -1,9 +1,11 @@
 
+
 import streamlit as st
 import pandas as pd
 import joblib
 import numpy as np
 import matplotlib.pyplot as plt
+import os
 
 from lime.lime_tabular import LimeTabularExplainer
 
@@ -17,17 +19,28 @@ st.set_page_config(
 )
 
 # --------------------------------
-# LOAD SAVED MODEL FILES
+# LOAD MODEL FILES
 # --------------------------------
-model = joblib.load("models/customer_churn_model.pkl")
-scaler = joblib.load("models/customer_churn_scaler.pkl")
-feature_columns = joblib.load("models/feature_columns.pkl")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_DIR = os.path.join(BASE_DIR, "models")
+
+try:
+    model = joblib.load(os.path.join(MODEL_DIR, "customer_churn_model.pkl"))
+    scaler = joblib.load(os.path.join(MODEL_DIR, "customer_churn_scaler.pkl"))
+    feature_columns = joblib.load(os.path.join(MODEL_DIR, "feature_columns.pkl"))
+    lime_training_data = joblib.load(os.path.join(MODEL_DIR, "lime_training_data.pkl"))
+
+except Exception as e:
+    st.error("Unable to load model files.")
+    st.exception(e)
+    st.stop()
 
 # --------------------------------
 # PAGE TITLE
 # --------------------------------
 st.title("📊 Customer Churn Prediction")
 st.subheader("Explainable AI using LIME")
+
 st.write(
     "Predict customer churn using Machine Learning "
     "and understand the prediction using LIME."
@@ -45,49 +58,67 @@ with st.form("customer_form"):
     col1, col2 = st.columns(2)
 
     with col1:
+
         subscription_length = st.number_input(
             "Subscription Length (Months)",
-            min_value=0, value=12
+            min_value=0,
+            value=12
         )
 
         satisfaction = st.number_input(
             "Customer Satisfaction Score (1-10)",
-            min_value=1, max_value=10, value=7
+            min_value=1,
+            max_value=10,
+            value=7
         )
 
         watch_time = st.number_input(
             "Daily Watch Time (Hours)",
-            min_value=0.0, max_value=24.0, value=2.0
+            min_value=0.0,
+            max_value=24.0,
+            value=2.0,
+            step=1.0
         )
 
         engagement = st.number_input(
             "Engagement Rate (1-10)",
-            min_value=1, max_value=10, value=7
+            min_value=1,
+            max_value=10,
+            value=7
         )
 
         support = st.number_input(
             "Support Queries Logged",
-            min_value=0, value=1
+            min_value=0,
+            value=1
         )
 
         age = st.number_input(
-            "Age", min_value=1, max_value=100, value=25
+            "Age",
+            min_value=1,
+            max_value=100,
+            value=25
         )
 
         income = st.number_input(
             "Monthly Income ($)",
-            min_value=0.0, value=3000.0
+            min_value=0.0,
+            value=3000.0,
+            step=1000.0
         )
 
     with col2:
+
         offers = st.number_input(
             "Promotional Offers Used",
-            min_value=0, value=1
+            min_value=0,
+            value=1
         )
 
         profiles = st.number_input(
             "Number of Profiles Created",
-            min_value=1, value=2
+            min_value=1,
+            value=2
         )
 
         device = st.selectbox(
@@ -97,8 +128,8 @@ with st.form("customer_form"):
 
         genre = st.selectbox(
             "Genre Preference",
-            ["Action", "Thriller", "Comedy", "Drama",
-             "Romance", "Sci-Fi", "Documentary"]
+            ["Action", "Comedy", "Documentary", "Drama",
+             "Romance", "Sci-Fi", "Thriller"]
         )
 
         region = st.selectbox(
@@ -124,6 +155,7 @@ with st.form("customer_form"):
 # --------------------------------
 if submitted:
 
+    # Customer numerical details
     customer = {
         "Subscription Length (Months)": subscription_length,
         "Customer Satisfaction Score (1-10)": satisfaction,
@@ -173,7 +205,7 @@ if submitted:
         plan == "Standard"
     )
 
-    # Convert input into DataFrame
+    # Convert customer details to DataFrame
     input_data = pd.DataFrame([customer])
 
     input_data = input_data.reindex(
@@ -181,7 +213,7 @@ if submitted:
         fill_value=0
     )
 
-    # Scale input
+    # Scale input data
     scaled_data = scaler.transform(input_data)
 
     # --------------------------------
@@ -217,18 +249,24 @@ if submitted:
     )
 
     try:
-        # LIME uses the scaled training-feature space.
-        # The model receives scaled values, so explain
-        # the same representation.
+
+        training_data = np.asarray(lime_training_data)
+
+        # Check training data dimensions
+        if training_data.ndim != 2:
+            raise ValueError(
+                "LIME training data must be a 2D array."
+            )
+
+        if training_data.shape[1] != len(feature_columns):
+            raise ValueError(
+                "LIME training data feature count does not match "
+                "the model feature columns."
+            )
+
+        # Create LIME explainer
         explainer = LimeTabularExplainer(
-            training_data=np.asarray(
-                scaler.transform(
-                    pd.DataFrame(
-                        np.zeros((1, len(feature_columns))),
-                        columns=feature_columns
-                    )
-                )
-            ),
+            training_data=training_data,
             feature_names=list(feature_columns),
             class_names=["Stay", "Churn"],
             mode="classification",
@@ -236,10 +274,11 @@ if submitted:
             random_state=42
         )
 
+        # Generate explanation
         explanation = explainer.explain_instance(
             data_row=np.asarray(scaled_data[0]),
             predict_fn=model.predict_proba,
-            num_features=10,
+            num_features=min(10, len(feature_columns)),
             labels=[churn_index]
         )
 
@@ -247,69 +286,82 @@ if submitted:
             label=churn_index
         )
 
-        lime_data = pd.DataFrame(
-            lime_list,
-            columns=["Feature", "LIME Impact"]
-        )
+        if not lime_list:
+            st.warning("No LIME explanation available.")
 
-        lime_data = lime_data.sort_values(
-            by="LIME Impact"
-        )
+        else:
 
-        # --------------------------------
-        # LIME GRAPH
-        # --------------------------------
-        st.subheader("Top 10 Features Affecting Prediction")
+            lime_data = pd.DataFrame(
+                lime_list,
+                columns=["Feature", "LIME Impact"]
+            )
 
-        fig, ax = plt.subplots(figsize=(10, 6))
+            lime_data = lime_data.sort_values(
+                by="LIME Impact"
+            )
 
-        colors = [
-            "#F28C28" if value > 0 else "#2878D0"
-            for value in lime_data["LIME Impact"]
-        ]
+            # --------------------------------
+            # LIME GRAPH
+            # --------------------------------
+            st.subheader(
+                "📊 Top 10 Features Affecting Prediction"
+            )
 
-        ax.barh(
-            lime_data["Feature"],
-            lime_data["LIME Impact"],
-            color=colors
-        )
+            fig, ax = plt.subplots(figsize=(12, 7))
 
-        ax.axvline(0, color="black", linewidth=0.8)
+            colors = [
+                "#F28C28" if value > 0 else "#2878D0"
+                for value in lime_data["LIME Impact"]
+            ]
 
-        ax.set_xlabel("LIME Impact")
-        ax.set_ylabel("Customer Features")
-        ax.set_title("LIME Feature Contribution")
+            ax.barh(
+                lime_data["Feature"],
+                lime_data["LIME Impact"],
+                color=colors
+            )
 
-        fig.tight_layout()
+            ax.axvline(
+                x=0,
+                color="black",
+                linewidth=0.8
+            )
 
-        st.pyplot(fig)
-        plt.close(fig)
+            ax.set_xlabel("LIME Impact")
+            ax.set_ylabel("Customer Features")
+            ax.set_title("LIME Feature Contribution")
 
-        st.caption(
-            "🟠 Orange: Supports Churn prediction | "
-            "🔵 Blue: Supports Stay prediction"
-        )
+            fig.tight_layout()
 
-        # --------------------------------
-        # FEATURE CONTRIBUTION TABLE
-        # --------------------------------
-        st.subheader("Feature Contribution Details")
+            st.pyplot(fig, use_container_width=True)
 
-        st.dataframe(
-            lime_data.sort_values(
-                by="LIME Impact",
-                key=lambda column: column.abs(),
-                ascending=False
-            ),
-            use_container_width=True
-        )
+            plt.close(fig)
 
-        st.info(
-            "LIME provides a local explanation for this "
-            "individual customer prediction. The explanation "
-            "is an approximation around the selected input."
-        )
+            st.caption(
+                "🟠 Orange: Supports Churn prediction | "
+                "🔵 Blue: Supports Stay prediction"
+            )
+
+            # --------------------------------
+            # FEATURE CONTRIBUTION TABLE
+            # --------------------------------
+            st.subheader("Feature Contribution Details")
+
+            st.dataframe(
+                lime_data.sort_values(
+                    by="LIME Impact",
+                    key=lambda column: column.abs(),
+                    ascending=False
+                ),
+                use_container_width=True
+            )
+
+            st.info(
+                "LIME provides a local explanation for this "
+                "individual customer prediction. The explanation "
+                "is an approximation around the selected input."
+            )
 
     except Exception as e:
+
         st.error("Unable to generate LIME explanation.")
         st.exception(e)
