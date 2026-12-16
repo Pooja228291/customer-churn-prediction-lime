@@ -1,5 +1,4 @@
 
-
 import streamlit as st
 import pandas as pd
 import joblib
@@ -58,7 +57,6 @@ with st.form("customer_form"):
     col1, col2 = st.columns(2)
 
     with col1:
-
         subscription_length = st.number_input(
             "Subscription Length (Months)",
             min_value=0,
@@ -108,7 +106,6 @@ with st.form("customer_form"):
         )
 
     with col2:
-
         offers = st.number_input(
             "Promotional Offers Used",
             min_value=0,
@@ -151,11 +148,10 @@ with st.form("customer_form"):
     submitted = st.form_submit_button("Predict Churn")
 
 # --------------------------------
-# PREDICTION AND LIME EXPLANATION
+# PREDICTION AND EXPLANATION
 # --------------------------------
 if submitted:
 
-    # Customer numerical details
     customer = {
         "Subscription Length (Months)": subscription_length,
         "Customer Satisfaction Score (1-10)": satisfaction,
@@ -170,42 +166,31 @@ if submitted:
 
     # Device encoding
     for value in ["Laptop", "Mobile", "Smart TV", "Tablet"]:
-        customer[f"Device Used Most Often_{value}"] = int(
-            device == value
-        )
+        customer[f"Device Used Most Often_{value}"] = int(device == value)
 
     # Genre encoding
     for value in [
         "Comedy", "Documentary", "Drama",
         "Romance", "Sci-Fi", "Thriller"
     ]:
-        customer[f"Genre Preference_{value}"] = int(
-            genre == value
-        )
+        customer[f"Genre Preference_{value}"] = int(genre == value)
 
     # Region encoding
     for value in [
         "Asia", "Europe", "North America", "South America"
     ]:
-        customer[f"Region_{value}"] = int(
-            region == value
-        )
+        customer[f"Region_{value}"] = int(region == value)
 
     # Payment encoding
-    customer[
-        "Payment History (On-Time/Delayed)_On-Time"
-    ] = int(payment == "On-Time")
-
-    # Subscription plan encoding
-    customer["Subscription Plan_Premium"] = int(
-        plan == "Premium"
+    customer["Payment History (On-Time/Delayed)_On-Time"] = int(
+        payment == "On-Time"
     )
 
-    customer["Subscription Plan_Standard"] = int(
-        plan == "Standard"
-    )
+    # Plan encoding
+    customer["Subscription Plan_Premium"] = int(plan == "Premium")
+    customer["Subscription Plan_Standard"] = int(plan == "Standard")
 
-    # Convert customer details to DataFrame
+    # Create DataFrame
     input_data = pd.DataFrame([customer])
 
     input_data = input_data.reindex(
@@ -213,7 +198,7 @@ if submitted:
         fill_value=0
     )
 
-    # Scale input data
+    # Scale input
     scaled_data = scaler.transform(input_data)
 
     # --------------------------------
@@ -238,30 +223,20 @@ if submitted:
     )
 
     # --------------------------------
-    # LIME EXPLANATION
+    # LIME EXPLANATION AND GRAPH
     # --------------------------------
     st.divider()
     st.subheader("🔍 LIME Explanation")
 
-    st.write(
-        "LIME explains how individual customer features "
-        "influence this prediction."
-    )
-
     try:
-
         training_data = np.asarray(lime_training_data)
 
-        # Check training data dimensions
         if training_data.ndim != 2:
-            raise ValueError(
-                "LIME training data must be a 2D array."
-            )
+            raise ValueError("LIME training data must be a 2D array.")
 
         if training_data.shape[1] != len(feature_columns):
             raise ValueError(
-                "LIME training data feature count does not match "
-                "the model feature columns."
+                "LIME training data columns do not match feature columns."
             )
 
         # Create LIME explainer
@@ -282,87 +257,63 @@ if submitted:
             labels=[churn_index]
         )
 
-        lime_list = explanation.as_list(
-            label=churn_index
-        )
+        lime_list = explanation.as_list(label=churn_index)
 
-        if not lime_list:
-            st.warning("No LIME explanation available.")
+        if len(lime_list) == 0:
+            st.warning("No LIME explanation was generated.")
 
         else:
-
             lime_data = pd.DataFrame(
                 lime_list,
                 columns=["Feature", "LIME Impact"]
             )
 
-            lime_data = lime_data.sort_values(
-                by="LIME Impact"
-            )
+            # --------------------------------
+            # BAR GRAPH
+            # --------------------------------
+            st.subheader("📊 Top 10 Features Affecting Prediction")
 
-            # --------------------------------
-            # LIME GRAPH
-            # --------------------------------
-            st.subheader(
-                "📊 Top 10 Features Affecting Prediction"
+            lime_data = lime_data.sort_values(
+                by="LIME Impact",
+                ascending=True
             )
 
             fig, ax = plt.subplots(figsize=(12, 7))
 
-            colors = [
-                "#F28C28" if value > 0 else "#2878D0"
+            graph_colors = [
+                "orange" if value > 0 else "blue"
                 for value in lime_data["LIME Impact"]
             ]
 
             ax.barh(
                 lime_data["Feature"],
                 lime_data["LIME Impact"],
-                color=colors
+                color=graph_colors
             )
 
             ax.axvline(
                 x=0,
                 color="black",
-                linewidth=0.8
+                linewidth=1
             )
 
             ax.set_xlabel("LIME Impact")
             ax.set_ylabel("Customer Features")
-            ax.set_title("LIME Feature Contribution")
+            ax.set_title("LIME Feature Contribution Graph")
 
             fig.tight_layout()
 
-           st.subheader("📊 LIME Feature Contribution Graph")
+            st.pyplot(fig, use_container_width=True)
 
-fig, ax = plt.subplots(figsize=(12, 7))
-
-ax.barh(
-    lime_data["Feature"],
-    lime_data["LIME Impact"],
-    color=[
-        "orange" if x > 0 else "blue"
-        for x in lime_data["LIME Impact"]
-    ]
-)
-
-ax.axvline(0, color="black")
-ax.set_xlabel("LIME Impact")
-ax.set_ylabel("Features")
-ax.set_title("Top 10 Features Affecting Customer Churn")
-
-plt.tight_layout()
-
-st.pyplot(fig)
-plt.close(fig)
             plt.close(fig)
 
             st.caption(
-                "🟠 Orange: Supports Churn prediction | "
-                "🔵 Blue: Supports Stay prediction"
+                "🟠 Orange = Supports Churn | "
+                "🔵 Blue = Supports Stay"
             )
 
             # --------------------------------
-            # FEATURE CONTRIBUTION TABLE
+            # FEATURE TABLE
             # --------------------------------
             st.subheader("Feature Contribution Details")
 
@@ -377,11 +328,10 @@ plt.close(fig)
 
             st.info(
                 "LIME provides a local explanation for this "
-                "individual customer prediction. The explanation "
-                "is an approximation around the selected input."
+                "individual customer prediction."
             )
 
     except Exception as e:
-
         st.error("Unable to generate LIME explanation.")
         st.exception(e)
+
