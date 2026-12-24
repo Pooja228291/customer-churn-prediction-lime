@@ -1,9 +1,10 @@
+
 streamlit
-pandas
-numpy
+numpy==1.26.4
+pandas==2.1.4
 matplotlib
 pycaret==3.3.2
-scikit-learn
+scikit-learn==1.4.2
 xgboost
 shap
 lime
