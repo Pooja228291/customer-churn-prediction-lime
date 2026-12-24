@@ -2,7 +2,7 @@ streamlit
 pandas
 numpy
 matplotlib
-pycaret
+pycaret==3.3.2
 scikit-learn
 xgboost
 shap
