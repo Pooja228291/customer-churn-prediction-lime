@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -36,26 +37,147 @@ st.set_page_config(
 
 
 # --------------------------------------------------
-# BACKGROUND (only background and metric cards)
+# BACKGROUND AND CUSTOM CSS
 # --------------------------------------------------
 
 st.markdown("""
 <style>
+
 .stApp {
-    background: linear-gradient(180deg, #3A0508 0px, #141414 420px) #141414;
+    background: linear-gradient(
+        180deg,
+        #3A0508 0px,
+        #141414 420px
+    ) #141414;
     background-attachment: fixed;
 }
+
 [data-testid="stHeader"] {
     background: transparent;
 }
+
+[data-testid="stSidebar"] {
+    background-color: #181818;
+}
+
 [data-testid="stMetric"] {
     background-color: #1C1C1C;
     border-left: 4px solid #E50914;
     border-radius: 10px;
     padding: 16px;
 }
+
+h1, h2, h3 {
+    color: #FFFFFF;
+}
+
+.stButton > button {
+    background-color: #E50914;
+    color: white;
+    border-radius: 8px;
+    border: none;
+    font-weight: bold;
+}
+
+.stButton > button:hover {
+    background-color: #B20710;
+    color: white;
+}
+
+.hero {
+    background: linear-gradient(
+        120deg,
+        #5A0000,
+        #1C1C1C
+    );
+    padding: 30px;
+    border-radius: 15px;
+    border: 1px solid #E50914;
+    margin-bottom: 20px;
+}
+
+.hero h1 {
+    color: #E50914;
+    font-size: 36px;
+}
+
+.hero p {
+    color: white;
+    font-size: 17px;
+}
+
+/* CUSTOMER FORM DESIGN */
+
+div[data-testid="stForm"] {
+    background-color: #171717;
+    padding: 22px;
+    border: 1px solid #383838;
+    border-radius: 14px;
+}
+
+.form-section {
+    background-color: #202020;
+    border-left: 4px solid #E50914;
+    border-radius: 9px;
+    padding: 12px 16px;
+    margin-top: 12px;
+    margin-bottom: 15px;
+}
+
+.form-section h3 {
+    color: #FFFFFF;
+    margin: 0;
+    font-size: 21px;
+}
+
+.stNumberInput label,
+.stSelectbox label {
+    color: #FFFFFF !important;
+    font-weight: 600;
+}
+
 </style>
 """, unsafe_allow_html=True)
+
+
+# --------------------------------------------------
+# NETFLIX SIDEBAR
+# --------------------------------------------------
+
+with st.sidebar:
+
+    st.markdown("""
+        <h1 style="color:#E50914; font-size:30px;">
+            🎬 NETFLIX
+        </h1>
+
+        <p style="color:white; font-size:14px;">
+            CUSTOMER ANALYTICS
+        </p>
+
+        <hr style="border:1px solid #444;">
+    """, unsafe_allow_html=True)
+
+    st.markdown("### 📊 Dashboard")
+
+    st.caption("Customer Churn Prediction")
+    st.caption("LIME Explainability")
+    st.caption("Retention Recommendations")
+
+    st.divider()
+
+    st.markdown("### ⚙️ Technologies")
+
+    st.caption("🐍 Python")
+    st.caption("🤖 Machine Learning")
+    st.caption("🧠 LIME")
+    st.caption("📈 Streamlit")
+
+    st.divider()
+
+    st.caption("Netflix Customer Intelligence")
+
+
 
 
 # --------------------------------------------------
@@ -273,10 +395,15 @@ except Exception as e:
 
 
 # --------------------------------------------------
-# CUSTOMER INPUT FORM - TWO COLUMNS
+# CUSTOMER INPUT FORM - NEW DESIGN
 # --------------------------------------------------
 
-st.subheader("👤 Enter Customer Details")
+st.title("👤 Customer Data Entry")
+
+st.write(
+    "Enter customer information below to predict "
+    "the possibility of customer churn."
+)
 
 tenure_candidates = [
     "tenure",
@@ -311,32 +438,89 @@ with st.form("customer_form"):
         "number_of_profiles"
     ]
 
-    left_col, right_col = st.columns(2)
+    # ----------------------------------------------
+    # 1. PERSONAL INFORMATION
+    # ----------------------------------------------
 
-    for i, col in enumerate(numeric_input_columns):
+    st.markdown("""
+    <div class="form-section">
+        <h3>👤 1. Personal Information</h3>
+    </div>
+    """, unsafe_allow_html=True)
+
+    personal_left, personal_right = st.columns(2)
+
+    for i, col in enumerate(["age", "gender", "region"]):
 
         if col in X.columns:
 
-            default_value = pd.to_numeric(
-                X[col],
-                errors="coerce"
-            ).median()
-
-            if pd.isna(default_value):
-                default_value = 0
-
-            with (left_col if i % 2 == 0 else right_col):
+            with (personal_left if i % 2 == 0 else personal_right):
 
                 if col == "age":
 
+                    default_value = pd.to_numeric(
+                        X[col],
+                        errors="coerce"
+                    ).median()
+
+                    if pd.isna(default_value):
+                        default_value = 18
+
                     customer_values[col] = st.number_input(
-                        "Age",
+                        "Customer Age",
                         min_value=18,
                         max_value=100,
                         value=max(18, min(100, int(default_value)))
                     )
 
-                elif col == "monthly_fee":
+                else:
+
+                    options = [
+                        str(value)
+                        for value in X[col].dropna().unique()
+                    ]
+
+                    if options:
+
+                        customer_values[col] = st.selectbox(
+                            col.replace("_", " ").title(),
+                            options
+                        )
+
+    st.divider()
+
+    # ----------------------------------------------
+    # 2. SUBSCRIPTION DETAILS
+    # ----------------------------------------------
+
+    st.markdown("""
+    <div class="form-section">
+        <h3>💳 2. Subscription Details</h3>
+    </div>
+    """, unsafe_allow_html=True)
+
+    sub_left, sub_right = st.columns(2)
+
+    for i, col in enumerate([
+        "monthly_fee",
+        "number_of_profiles",
+        "subscription_type",
+        "payment_method"
+    ]):
+
+        if col in X.columns:
+
+            with (sub_left if i % 2 == 0 else sub_right):
+
+                if col == "monthly_fee":
+
+                    default_value = pd.to_numeric(
+                        X[col],
+                        errors="coerce"
+                    ).median()
+
+                    if pd.isna(default_value):
+                        default_value = 0
 
                     customer_values[col] = st.number_input(
                         "Monthly Fee",
@@ -346,6 +530,14 @@ with st.form("customer_form"):
 
                 elif col == "number_of_profiles":
 
+                    default_value = pd.to_numeric(
+                        X[col],
+                        errors="coerce"
+                    ).median()
+
+                    if pd.isna(default_value):
+                        default_value = 1
+
                     customer_values[col] = st.number_input(
                         "Number of Profiles",
                         min_value=1,
@@ -353,23 +545,73 @@ with st.form("customer_form"):
                         value=max(1, min(10, int(default_value)))
                     )
 
-    for i, col in enumerate(categorical_input_columns):
+                else:
+
+                    options = [
+                        str(value)
+                        for value in X[col].dropna().unique()
+                    ]
+
+                    if options:
+
+                        customer_values[col] = st.selectbox(
+                            col.replace("_", " ").title(),
+                            options
+                        )
+
+    st.divider()
+
+    # ----------------------------------------------
+    # 3. VIEWING PREFERENCES
+    # ----------------------------------------------
+
+    st.markdown("""
+    <div class="form-section">
+        <h3>🎬 3. Viewing Preferences</h3>
+    </div>
+    """, unsafe_allow_html=True)
+
+    view_left, view_right = st.columns(2)
+
+    for i, col in enumerate(["device", "favorite_genre"]):
 
         if col in X.columns:
 
-            options = [
-                str(value)
-                for value in X[col].dropna().unique()
-            ]
+            with (view_left if i % 2 == 0 else view_right):
 
-            if options:
+                options = [
+                    str(value)
+                    for value in X[col].dropna().unique()
+                ]
 
-                with (left_col if i % 2 == 0 else right_col):
+                if options:
 
                     customer_values[col] = st.selectbox(
                         col.replace("_", " ").title(),
                         options
                     )
+
+    with view_left:
+
+        watch_hours = st.number_input(
+            "Total Watch Hours",
+            min_value=0.0,
+            value=20.0
+        )
+
+    st.divider()
+
+    # ----------------------------------------------
+    # 4. ACCOUNT ACTIVITY
+    # ----------------------------------------------
+
+    st.markdown("""
+    <div class="form-section">
+        <h3>📅 4. Account Activity</h3>
+    </div>
+    """, unsafe_allow_html=True)
+
+    activity_left, activity_right = st.columns(2)
 
     tenure_value = None
 
@@ -383,7 +625,7 @@ with st.form("customer_form"):
         if pd.isna(tenure_default):
             tenure_default = 0
 
-        with left_col:
+        with activity_left:
 
             tenure_value = st.number_input(
                 "Customer Tenure (Months)",
@@ -391,15 +633,7 @@ with st.form("customer_form"):
                 value=max(0, int(tenure_default))
             )
 
-    with left_col:
-
-        watch_hours = st.number_input(
-            "Total Watch Hours",
-            min_value=0.0,
-            value=20.0
-        )
-
-    with right_col:
+    with activity_right:
 
         last_login_days = st.number_input(
             "Days Since Last Login",
@@ -407,8 +641,17 @@ with st.form("customer_form"):
             value=5
         )
 
+    st.divider()
+
+    st.markdown(
+        "<h4 style='text-align:center;color:#E50914;'>"
+        "Ready to Analyze Customer?"
+        "</h4>",
+        unsafe_allow_html=True
+    )
+
     submit = st.form_submit_button(
-        "🎯 Predict Churn",
+        "🎯 Predict Customer Churn",
         type="primary",
         use_container_width=True
     )
@@ -585,8 +828,6 @@ if submit:
 
             ax.set_xticks([0, 20, 40, 60, 80, 100])
 
-            # Turn off all gridlines (removes the line behind the label)
-
             ax.grid(False)
 
             ax.tick_params(
@@ -596,8 +837,6 @@ if submit:
 
             for spine in ax.spines.values():
                 spine.set_visible(False)
-
-            # Percentage label
 
             label_x = min(probability * 100 + 2, 88)
 
@@ -611,7 +850,11 @@ if submit:
                 fontweight="bold",
                 fontsize=11,
                 zorder=5,
-                bbox={"facecolor": "#1C1C1C", "edgecolor": "none", "pad": 2}
+                bbox={
+                    "facecolor": "#1C1C1C",
+                    "edgecolor": "none",
+                    "pad": 2
+                }
             )
 
             fig.tight_layout()
@@ -879,3 +1122,6 @@ if submit:
     except Exception as e:
 
         show_message(f"Prediction or LIME Error: {e}", "error")
+
+
+
