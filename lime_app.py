@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -134,6 +133,40 @@ div[data-testid="stForm"] {
 .stSelectbox label {
     color: #FFFFFF !important;
     font-weight: 600;
+}
+
+/* FORCE DARK THEME COLOURS */
+
+[data-testid="stSidebar"] {
+    background-color: #1C1C1C !important;
+}
+
+.stApp :is(h1, h2, h3, h4, h5, h6, p, li, label, summary):not([style]),
+[data-testid="stWidgetLabel"] p,
+[data-testid="stMetricLabel"] *,
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] *,
+[data-testid="stCaptionContainer"] * {
+    color: #FFFFFF !important;
+}
+
+div[data-baseweb="input"],
+div[data-baseweb="base-input"],
+div[data-baseweb="select"] > div,
+.stNumberInput input,
+.stNumberInput button {
+    background-color: #2A2A2A !important;
+    color: #FFFFFF !important;
+}
+
+div[data-baseweb="select"] * {
+    color: #FFFFFF !important;
+}
+
+div[data-baseweb="popover"] ul,
+div[data-baseweb="popover"] li {
+    background-color: #2A2A2A !important;
+    color: #FFFFFF !important;
 }
 
 </style>
@@ -1122,6 +1155,5 @@ if submit:
     except Exception as e:
 
         show_message(f"Prediction or LIME Error: {e}", "error")
-
 
 
